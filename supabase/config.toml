@@ -12,3 +12,9 @@ verify_jwt = false
 # JWT verification ON. Anonymous calls are rejected before the code runs.
 [functions.send-hub-notification]
 verify_jwt = true
+
+# The daily reminder job. verify_jwt stays ON, and the function additionally
+# requires the service-role key, so only the scheduler can run it — a signed-in
+# leader passing JWT verification must not be able to burn the day's claims.
+[functions.send-event-reminders]
+verify_jwt = true
