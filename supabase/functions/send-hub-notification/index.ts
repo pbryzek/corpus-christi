@@ -49,13 +49,17 @@ type Kind =
   | "reimbursement_processed"
   | "comms_submitted"
   | "wrapup_submitted"
-  | "event_updated";
+  | "event_updated"
+  | "finance_decision";
 
 interface Payload {
   kind: Kind;
   event_request_id: string;
   decision?: "approved" | "changes_requested";
-  review_notes?: string;
+  /* For finance_decision. These only pick the wording; the recipient is still
+     resolved from the event row, so a caller cannot redirect the mail. */
+  outcome?: "approved" | "rejected";
+  kind_label?: "budget" | "reimbursement";
 }
 
 function wrap(bodyHtml: string): string {
@@ -170,7 +174,7 @@ Deno.serve(async (req: Request) => {
     });
 
     const payload = (await req.json()) as Payload;
-    const { kind, event_request_id, decision } = payload;
+    const { kind, event_request_id, decision, outcome, kind_label } = payload;
     if (!kind || !event_request_id) {
       return json({ error: "Missing kind or event_request_id" }, 400);
     }
@@ -320,6 +324,28 @@ Deno.serve(async (req: Request) => {
           "Thank you — your wrap-up was received",
           `<strong>${title}</strong> is now closed. Your photos, numbers and lessons learned have gone to the parish office.`,
         );
+        break;
+      }
+
+      case "finance_decision": {
+        // Finance approving or rejecting is the leader's cue to spend, or not.
+        // Previously only "check sent" was announced, so a rejected budget was
+        // silent and the leader had to go looking.
+        if (submitterEmail) {
+          const what = kind_label === "reimbursement" ? "reimbursement" : "budget";
+          const ok = outcome === "approved";
+          sends.push(send([submitterEmail],
+            `${what === "budget" ? "Budget" : "Reimbursement"} ${ok ? "approved" : "not approved"}: ${reqRow.title}`,
+            wrap(ok ? `
+              <h2 style="color: #2C3E6B;">Your ${what} was approved</h2>
+              <p style="color: #444; font-size: 15px;">For <strong>${title}</strong> (${ministryName}).${what === "reimbursement" ? " You'll get another note once the check has been sent." : ""}</p>
+              <p style="color: #444; font-size: 15px;">See the details in the <a href="${SITE}/hub/events/${event_request_id}">Ministry Hub</a>.</p>
+            ` : `
+              <h2 style="color: #2C3E6B;">Your ${what} was not approved</h2>
+              <p style="color: #444; font-size: 15px;">For <strong>${title}</strong> (${ministryName}). Please speak with the parish office before spending anything against it.</p>
+              <p style="color: #444; font-size: 15px;">The request is on the event's page in the <a href="${SITE}/hub/events/${event_request_id}">Ministry Hub</a>.</p>
+            `)));
+        }
         break;
       }
 

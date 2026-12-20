@@ -74,6 +74,7 @@ with the override set, and check both the inbox and the dashboard function logs.
 | `reimbursement_submitted` | Event detail → Reimbursement → submit | finance + admins + CC |
 | `reimbursement_processed` | `/hub/finance` → **Mark check sent** | submitter |
 | `wrapup_submitted` | Event detail → Post-event wrap-up → submit | communications + finance + CC |
+| `finance_decision` | `/hub/finance` → **Approve** or **Reject** on a budget or reimbursement | submitter, told the outcome |
 | `event_updated` | A **submitted/published** event → **Edit details** → change something → save | admins + communications; submitter gets "Updated:" confirmation. Drafts and no-change saves send nothing. |
 
 Budget, reimbursement, promotion and wrap-up submissions also send the submitter a confirmation (Requirements §7).

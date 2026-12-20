@@ -276,7 +276,11 @@ export default function EventRequestDetailPage() {
       </Section>
 
       {(req.needs_communications || comms.length > 0) && (
-        <Section title="Promotion">
+        <Section title="Promotion" aside={
+          <Link to="/hub/toolkit" className="text-xs font-medium text-blue-700 hover:text-blue-800">
+            Communications toolkit
+          </Link>
+        }>
           <CommsSection
             requestId={req.id}
             userId={userId}
@@ -331,10 +335,18 @@ const primaryBtn =
 const secondaryBtn =
   'bg-white border border-slate-200 hover:border-slate-300 text-slate-700 font-semibold text-sm px-4 py-2.5 rounded-lg transition disabled:opacity-60';
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children, aside }: {
+  title: string;
+  children: React.ReactNode;
+  /** Optional right-aligned link beside the heading, e.g. the toolkit. */
+  aside?: React.ReactNode;
+}) {
   return (
     <section className="mb-8">
-      <h2 className="text-sm font-semibold text-slate-700 uppercase tracking-wide mb-3">{title}</h2>
+      <div className="flex items-baseline justify-between gap-4 mb-3">
+        <h2 className="text-sm font-semibold text-slate-700 uppercase tracking-wide">{title}</h2>
+        {aside}
+      </div>
       <div className="bg-white border border-slate-100 rounded-2xl p-5">{children}</div>
     </section>
   );

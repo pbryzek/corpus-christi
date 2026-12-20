@@ -50,13 +50,25 @@ export default function HubFinancePage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function decide(table: 'budget_requests' | 'reimbursements', id: string, status: 'approved' | 'rejected') {
-    setBusyId(id);
+  /**
+   * Takes the whole row, not just its id, because the leader has to be told
+   * the outcome and the notification is addressed by event, not by budget.
+   */
+  async function decide(
+    table: 'budget_requests' | 'reimbursements',
+    row: { id: string; event_request_id: string },
+    status: 'approved' | 'rejected',
+  ) {
+    setBusyId(row.id);
     setError(null);
-    const { error } = await supabase.from(table).update({ status }).eq('id', id);
+    const { error } = await supabase.from(table).update({ status }).eq('id', row.id);
     setBusyId(null);
-    if (error) setError(error.message);
-    else await load();
+    if (error) { setError(error.message); return; }
+    notifyHub('finance_decision', row.event_request_id, {
+      outcome: status,
+      kind_label: table === 'budget_requests' ? 'budget' : 'reimbursement',
+    });
+    await load();
   }
 
   async function viewReceipt(path: string) {
@@ -126,10 +138,10 @@ export default function HubFinancePage() {
                       <StatusBadge status={financeBadge(b.status)} />
                       {b.status === 'submitted' && (
                         <div className="flex gap-2">
-                          <button onClick={() => void decide('budget_requests', b.id, 'approved')} disabled={busyId === b.id} className={approveBtn}>
+                          <button onClick={() => void decide('budget_requests', b, 'approved')} disabled={busyId === b.id} className={approveBtn}>
                             Approve
                           </button>
-                          <button onClick={() => void decide('budget_requests', b.id, 'rejected')} disabled={busyId === b.id} className={rejectBtn}>
+                          <button onClick={() => void decide('budget_requests', b, 'rejected')} disabled={busyId === b.id} className={rejectBtn}>
                             Decline
                           </button>
                         </div>
@@ -174,10 +186,10 @@ export default function HubFinancePage() {
                       <StatusBadge status={financeBadge(r.status)} />
                       {r.status === 'submitted' && (
                         <div className="flex gap-2">
-                          <button onClick={() => void decide('reimbursements', r.id, 'approved')} disabled={busyId === r.id} className={approveBtn}>
+                          <button onClick={() => void decide('reimbursements', r, 'approved')} disabled={busyId === r.id} className={approveBtn}>
                             Approve
                           </button>
-                          <button onClick={() => void decide('reimbursements', r.id, 'rejected')} disabled={busyId === r.id} className={rejectBtn}>
+                          <button onClick={() => void decide('reimbursements', r, 'rejected')} disabled={busyId === r.id} className={rejectBtn}>
                             Decline
                           </button>
                         </div>
