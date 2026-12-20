@@ -9,6 +9,7 @@ import {
 } from '../../lib/hubTypes';
 import { formatDateTime, formatDisplayTime, toDateStr, toIso, toTimeStr } from '../../lib/parishTime';
 import { currency, financeBadge } from '../../lib/hubFormat';
+import { notifyHub } from '../../lib/hubNotify';
 import HubShell, { ErrorNote, Spinner, StatusBadge } from '../../components/hub/HubShell';
 import { Check, Field, inputClass } from '../../components/hub/NewEventRequestForm';
 
@@ -29,6 +30,8 @@ export default function EventRequestDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [changesOpen, setChangesOpen] = useState(false);
+  const [changesNote, setChangesNote] = useState('');
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -92,8 +95,36 @@ export default function EventRequestDetailPage() {
     setNotice(null);
     const { error } = await supabase.from('event_requests').update({ status }).eq('id', id);
     setBusy(false);
-    if (error) setError(error.message);
-    else { setNotice(successMessage); await load(); }
+    if (error) { setError(error.message); return; }
+    setNotice(successMessage);
+    if (status === 'submitted') notifyHub('event_submitted', id);
+    await load();
+  }
+
+  /**
+   * "Request changes" must say what to change: the leader gets an email and a
+   * banner, and without a reason both are just "something is wrong". The note
+   * is written in the same update as the status so the email (which reads
+   * review_notes from the row) can never go out without it.
+   */
+  async function requestChanges() {
+    if (!id) return;
+    const note = changesNote.trim();
+    if (!note) { setError('Tell the leader what needs to change.'); return; }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { error } = await supabase
+      .from('event_requests')
+      .update({ status: 'changes_requested', review_notes: note })
+      .eq('id', id);
+    setBusy(false);
+    if (error) { setError(error.message); return; }
+    setNotice('Sent back for changes.');
+    setChangesOpen(false);
+    setChangesNote('');
+    notifyHub('event_decision', id, { decision: 'changes_requested' });
+    await load();
   }
 
   async function publish() {
@@ -103,8 +134,10 @@ export default function EventRequestDetailPage() {
     setNotice(null);
     const { error } = await supabase.rpc('approve_event_request', { req: id });
     setBusy(false);
-    if (error) setError(error.message);
-    else { setNotice('Published to the parish calendar.'); await load(); }
+    if (error) { setError(error.message); return; }
+    setNotice('Published to the parish calendar.');
+    notifyHub('event_decision', id, { decision: 'approved' });
+    await load();
   }
 
   async function withdraw() {
@@ -172,7 +205,7 @@ export default function EventRequestDetailPage() {
             <button onClick={() => void publish()} disabled={busy} className={primaryBtn}>
               Approve &amp; publish
             </button>
-            <button onClick={() => void setStatus('changes_requested', 'Sent back for changes.')} disabled={busy} className={secondaryBtn}>
+            <button onClick={() => { setError(null); setChangesOpen(o => !o); }} disabled={busy} className={secondaryBtn}>
               Request changes
             </button>
           </>
@@ -188,6 +221,33 @@ export default function EventRequestDetailPage() {
           </button>
         )}
       </div>
+
+      {changesOpen && isAdmin && req.status === 'submitted' && (
+        <div className="mb-8 bg-amber-50 border border-amber-100 rounded-xl px-5 py-4">
+          <label htmlFor="changes-note" className="block text-sm font-semibold text-amber-900">
+            What needs to change?
+          </label>
+          <p className="text-xs text-amber-800 mt-0.5 mb-2">
+            This is emailed to the event's creator and shown on their event page.
+          </p>
+          <textarea
+            id="changes-note"
+            rows={3}
+            value={changesNote}
+            onChange={e => setChangesNote(e.target.value)}
+            className={inputClass}
+            placeholder="e.g. Please confirm the room — the parish hall is booked that evening."
+          />
+          <div className="flex gap-3 mt-3">
+            <button onClick={() => void requestChanges()} disabled={busy || !changesNote.trim()} className={primaryBtn}>
+              Send back to leader
+            </button>
+            <button onClick={() => { setChangesOpen(false); setChangesNote(''); setError(null); }} disabled={busy} className={secondaryBtn}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {req.published_event_id && (
         <div className="mb-8 bg-emerald-50 border border-emerald-100 rounded-xl px-5 py-4 text-sm text-emerald-900">
@@ -335,6 +395,18 @@ function EventDetailsSection({ req, canEdit, onChange }: {
       return;
     }
 
+    const sameInstant = (a: string | null, b: string | null) =>
+      (a ? new Date(a).getTime() : null) === (b ? new Date(b).getTime() : null);
+    const changed =
+      title.trim() !== req.title ||
+      (description.trim() || null) !== (req.description || null) ||
+      !sameInstant(startsAt, req.starts_at) ||
+      !sameInstant(endsAt, req.ends_at) ||
+      timeTbd !== req.time_tbd ||
+      (location.trim() || null) !== (req.location || null) ||
+      (registrationUrl.trim() || null) !== (req.registration_url || null) ||
+      (paymentUrl.trim() || null) !== (req.payment_url || null);
+
     setBusy(true);
     const { error } = await supabase.rpc('update_event_request_details', {
       req: req.id,
@@ -351,6 +423,9 @@ function EventDetailsSection({ req, canEdit, onChange }: {
 
     if (error) { setError(error.message); return; }
     setOpen(false);
+    // Saving with nothing changed shouldn't email staff; drafts are filtered
+    // out again server-side.
+    if (changed) notifyHub('event_updated', req.id);
     await onChange();
   }
 
@@ -637,6 +712,7 @@ function CommsSection({ requestId, userId, requests, editable, onChange }: {
     if (error) { setError(error.message); return; }
     setOpen(false);
     setHeadline(''); setBody(''); setCta(''); setNeededBy(''); setChannels([]);
+    notifyHub('comms_submitted', requestId);
     await onChange();
   }
 
@@ -748,6 +824,7 @@ function BudgetSection({ requestId, userId, budgets, editable, onChange }: {
     if (error) { setError(error.message); return; }
     setOpen(false);
     setAmount(''); setPurpose('');
+    notifyHub('budget_submitted', requestId);
     await onChange();
   }
 
@@ -886,6 +963,7 @@ function ReimbursementSection({ requestId, userId, reimbursements, receipts, onC
     setBusy(false);
     setOpen(false);
     setPayee(''); setAmount(''); setNotes(''); setFile(null);
+    notifyHub('reimbursement_submitted', requestId);
     await onChange();
   }
 
@@ -1104,6 +1182,7 @@ function WrapupSection({ requestId, wrapup, media, canEdit, onChange }: {
 
     setBusy(false);
     setFiles(null);
+    notifyHub('wrapup_submitted', requestId);
     await onChange();
   }
 

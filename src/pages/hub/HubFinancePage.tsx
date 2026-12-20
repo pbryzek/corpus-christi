@@ -6,6 +6,7 @@ import { BudgetRequest, Reimbursement, ReimbursementReceipt } from '../../lib/hu
 import { formatDateTime } from '../../lib/parishTime';
 import HubShell, { ErrorNote, Spinner, StatusBadge } from '../../components/hub/HubShell';
 import { currency, financeBadge } from '../../lib/hubFormat';
+import { notifyHub } from '../../lib/hubNotify';
 
 export default function HubFinancePage() {
   const { isAdmin, isFinance, loading: roleLoading } = useHubRole();
@@ -69,16 +70,17 @@ export default function HubFinancePage() {
     window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
   }
 
-  async function markProcessed(id: string) {
-    setBusyId(id);
+  async function markProcessed(r: Reimbursement) {
+    setBusyId(r.id);
     setError(null);
     const { error } = await supabase
       .from('reimbursements')
       .update({ processed_at: new Date().toISOString() })
-      .eq('id', id);
+      .eq('id', r.id);
     setBusyId(null);
-    if (error) setError(error.message);
-    else await load();
+    if (error) { setError(error.message); return; }
+    notifyHub('reimbursement_processed', r.event_request_id);
+    await load();
   }
 
   if (roleLoading) return <HubShell><Spinner /></HubShell>;
@@ -181,7 +183,7 @@ export default function HubFinancePage() {
                         </div>
                       )}
                       {r.status === 'approved' && !r.processed_at && (
-                        <button onClick={() => void markProcessed(r.id)} disabled={busyId === r.id} className={approveBtn}>
+                        <button onClick={() => void markProcessed(r)} disabled={busyId === r.id} className={approveBtn}>
                           Mark check sent
                         </button>
                       )}

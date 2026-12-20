@@ -5,6 +5,7 @@ import { useHubRole } from '../../lib/useHubRole';
 import { EventRequest } from '../../lib/hubTypes';
 import { formatDateTime } from '../../lib/parishTime';
 import HubShell, { ErrorNote, Spinner, StatusBadge } from '../../components/hub/HubShell';
+import { notifyHub } from '../../lib/hubNotify';
 
 export default function HubApprovalsPage() {
   const { isAdmin, loading: roleLoading } = useHubRole();
@@ -41,8 +42,9 @@ export default function HubApprovalsPage() {
     setError(null);
     const { error } = await supabase.rpc('approve_event_request', { req: id });
     setBusyId(null);
-    if (error) setError(error.message);
-    else await load();
+    if (error) { setError(error.message); return; }
+    notifyHub('event_decision', id, { decision: 'approved' });
+    await load();
   }
 
   if (roleLoading) return <HubShell><Spinner /></HubShell>;

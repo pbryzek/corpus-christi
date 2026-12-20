@@ -6,3 +6,9 @@ verify_jwt = false
 
 [functions.send-sacrament-inquiry]
 verify_jwt = false
+
+# Hub notifications are only ever invoked from a signed-in Ministry Hub
+# session, so unlike the three public-form functions above this one keeps
+# JWT verification ON. Anonymous calls are rejected before the code runs.
+[functions.send-hub-notification]
+verify_jwt = true
