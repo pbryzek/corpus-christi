@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, CreditCard as Edit2, Trash2, X, Check, LogOut, Calendar, Users, Heart, BookOpen, ChevronDown, ChevronUp, AlertTriangle, ExternalLink, FileText, Newspaper, Upload, Megaphone } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+// Shared with the public calendar grid and the .ics builder — this list used
+// to be duplicated here and had drifted out of sync with what the calendar
+// could actually draw.
+import { RECURRENCE_OPTIONS, recurrenceLabel } from '../lib/recurrence';
 import { useAuth } from '../lib/useAuth';
 import AdminPagesTab from '../components/AdminPagesTab';
 
@@ -149,6 +153,12 @@ function formatDisplayTime(iso: string) {
 }
 
 // ─── Main Component ────────────────────────────────────────────────────────────
+
+const RECURRENCE_GROUPS: [string, typeof RECURRENCE_OPTIONS][] =
+  Object.entries(RECURRENCE_OPTIONS.reduce((acc, o) => {
+    (acc[o.group] ??= []).push(o);
+    return acc;
+  }, {} as Record<string, typeof RECURRENCE_OPTIONS>));
 
 export default function AdminCalendarPage() {
   const navigate = useNavigate();
@@ -1118,39 +1128,11 @@ export default function AdminCalendarPage() {
                   className="input"
                 >
                   <option value="">None (one-time event)</option>
-                  <optgroup label="Daily">
-                    <option value="daily">Every Day</option>
-                    <option value="weekday">Every Weekday (Mon–Fri)</option>
-                  </optgroup>
-                  <optgroup label="Weekly">
-                    <option value="weekly-sun">Every Sunday</option>
-                    <option value="weekly-mon">Every Monday</option>
-                    <option value="weekly-tue">Every Tuesday</option>
-                    <option value="weekly-wed">Every Wednesday</option>
-                    <option value="weekly-thu">Every Thursday</option>
-                    <option value="weekly-fri">Every Friday</option>
-                    <option value="weekly-sat">Every Saturday</option>
-                  </optgroup>
-                  <optgroup label="Every Other Week">
-                    <option value="biweekly-sun">Every Other Sunday</option>
-                    <option value="biweekly-mon">Every Other Monday</option>
-                    <option value="biweekly-tue">Every Other Tuesday</option>
-                    <option value="biweekly-wed">Every Other Wednesday</option>
-                    <option value="biweekly-thu">Every Other Thursday</option>
-                    <option value="biweekly-fri">Every Other Friday</option>
-                    <option value="biweekly-sat">Every Other Saturday</option>
-                  </optgroup>
-                  <optgroup label="Monthly">
-                    <option value="monthly-first-sun">1st Sunday of the Month</option>
-                    <option value="monthly-first-mon">1st Monday of the Month</option>
-                    <option value="monthly-first-wed">1st Wednesday of the Month</option>
-                    <option value="monthly-first-fri">1st Friday of the Month</option>
-                    <option value="monthly-second-sun">2nd Sunday of the Month</option>
-                    <option value="monthly-second-sat">2nd Saturday of the Month</option>
-                    <option value="monthly-third-sun">3rd Sunday of the Month</option>
-                    <option value="monthly-last-sun">Last Sunday of the Month</option>
-                    <option value="monthly-date">Same Date Each Month</option>
-                  </optgroup>
+                  {RECURRENCE_GROUPS.map(([group, options]) => (
+                    <optgroup key={group} label={group}>
+                      {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </optgroup>
+                  ))}
                 </select>
               </FormField>
 
@@ -1236,33 +1218,6 @@ function EventRow({
   onCancelDelete: () => void;
   isRecurring?: boolean;
 }) {
-  const recurrenceLabel: Record<string, string> = {
-    'daily': 'Daily',
-    'weekday': 'Mon–Fri',
-    'weekly-sun': 'Every Sun',
-    'weekly-mon': 'Every Mon',
-    'weekly-tue': 'Every Tue',
-    'weekly-wed': 'Every Wed',
-    'weekly-thu': 'Every Thu',
-    'weekly-fri': 'Every Fri',
-    'weekly-sat': 'Every Sat',
-    'biweekly-sun': 'Every Other Sun',
-    'biweekly-mon': 'Every Other Mon',
-    'biweekly-tue': 'Every Other Tue',
-    'biweekly-wed': 'Every Other Wed',
-    'biweekly-thu': 'Every Other Thu',
-    'biweekly-fri': 'Every Other Fri',
-    'biweekly-sat': 'Every Other Sat',
-    'monthly-first-sun': '1st Sun/Month',
-    'monthly-first-mon': '1st Mon/Month',
-    'monthly-first-wed': '1st Wed/Month',
-    'monthly-first-fri': '1st Fri/Month',
-    'monthly-second-sun': '2nd Sun/Month',
-    'monthly-second-sat': '2nd Sat/Month',
-    'monthly-third-sun': '3rd Sun/Month',
-    'monthly-last-sun': 'Last Sun/Month',
-    'monthly-date': 'Monthly',
-  };
 
   return (
     <div className="px-5 py-3.5 flex items-start gap-4">
@@ -1272,7 +1227,7 @@ function EventRow({
           <span className="font-medium text-slate-800 text-sm">{event.title}</span>
           {isRecurring && event.recurrence && (
             <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-medium">
-              {recurrenceLabel[event.recurrence] || event.recurrence}
+              {recurrenceLabel(event.recurrence)}
             </span>
           )}
           {event.is_featured && (

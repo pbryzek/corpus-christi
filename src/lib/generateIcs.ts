@@ -1,3 +1,5 @@
+import { toRRule } from './recurrence';
+
 interface IcsEvent {
   id: string;
   title: string;
@@ -48,19 +50,6 @@ function foldLine(line: string): string {
   return chunks.join('\r\n');
 }
 
-function recurrenceRule(recurrence: string): string | null {
-  switch (recurrence) {
-    case 'weekly-sat':
-      return 'RRULE:FREQ=WEEKLY;BYDAY=SA';
-    case 'weekly-sun':
-      return 'RRULE:FREQ=WEEKLY;BYDAY=SU';
-    case 'weekday':
-      return 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR';
-    default:
-      return null;
-  }
-}
-
 export function generateIcs(event: IcsEvent): string {
   const start = toIcsDate(event.event_date);
   const endIso = event.end_time
@@ -91,7 +80,7 @@ export function generateIcs(event: IcsEvent): string {
     lines.push(foldLine(`URL:${event.event_url}`));
   }
   if (event.recurrence) {
-    const rule = recurrenceRule(event.recurrence);
+    const rule = toRRule(event.recurrence);
     if (rule) lines.push(rule);
   }
 

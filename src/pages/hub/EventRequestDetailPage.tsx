@@ -11,7 +11,7 @@ import { formatDateTime, formatDisplayTime, toDateStr, toIso, toTimeStr } from '
 import { currency, financeBadge } from '../../lib/hubFormat';
 import { notifyHub } from '../../lib/hubNotify';
 import HubShell, { ErrorNote, Spinner, StatusBadge } from '../../components/hub/HubShell';
-import { Check, Field, inputClass } from '../../components/hub/NewEventRequestForm';
+import { Check, Field, inputClass, RecurrenceSelect } from '../../components/hub/NewEventRequestForm';
 
 export default function EventRequestDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -373,6 +373,7 @@ function EventDetailsSection({ req, canEdit, onChange }: {
   const [startTime, setStartTime] = useState(toTimeStr(req.starts_at));
   const [endTime, setEndTime] = useState(req.ends_at ? toTimeStr(req.ends_at) : '');
   const [timeTbd, setTimeTbd] = useState(req.time_tbd);
+  const [recurrence, setRecurrence] = useState(req.recurrence ?? '');
   const [location, setLocation] = useState(req.location ?? '');
   const [registrationUrl, setRegistrationUrl] = useState(req.registration_url ?? '');
   const [paymentUrl, setPaymentUrl] = useState(req.payment_url ?? '');
@@ -386,6 +387,7 @@ function EventDetailsSection({ req, canEdit, onChange }: {
     setStartTime(toTimeStr(req.starts_at));
     setEndTime(req.ends_at ? toTimeStr(req.ends_at) : '');
     setTimeTbd(req.time_tbd);
+    setRecurrence(req.recurrence ?? '');
     setLocation(req.location ?? '');
     setRegistrationUrl(req.registration_url ?? '');
     setPaymentUrl(req.payment_url ?? '');
@@ -415,6 +417,7 @@ function EventDetailsSection({ req, canEdit, onChange }: {
       !sameInstant(startsAt, req.starts_at) ||
       !sameInstant(endsAt, req.ends_at) ||
       timeTbd !== req.time_tbd ||
+      (recurrence || null) !== (req.recurrence || null) ||
       (location.trim() || null) !== (req.location || null) ||
       (registrationUrl.trim() || null) !== (req.registration_url || null) ||
       (paymentUrl.trim() || null) !== (req.payment_url || null);
@@ -430,6 +433,7 @@ function EventDetailsSection({ req, canEdit, onChange }: {
       new_location: location.trim() || null,
       new_registration_url: registrationUrl.trim() || null,
       new_payment_url: paymentUrl.trim() || null,
+      new_recurrence: recurrence || null,
     });
     setBusy(false);
 
@@ -496,6 +500,10 @@ function EventDetailsSection({ req, canEdit, onChange }: {
         </Field>
       </div>
       <Check checked={timeTbd} onChange={setTimeTbd} label="Time to be decided" />
+
+      <Field label="Repeats">
+        <RecurrenceSelect value={recurrence} onChange={setRecurrence} />
+      </Field>
       <Field label="Location">
         <input value={location} onChange={e => setLocation(e.target.value)} className={inputClass} />
       </Field>

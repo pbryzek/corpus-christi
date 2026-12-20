@@ -8,11 +8,18 @@ import { supabase } from './supabase';
  */
 export function notifyHub(
   kind: 'event_submitted' | 'event_decision' | 'budget_submitted' | 'reimbursement_submitted'
-      | 'reimbursement_processed' | 'comms_submitted' | 'wrapup_submitted' | 'event_updated',
+      | 'reimbursement_processed' | 'comms_submitted' | 'wrapup_submitted' | 'event_updated'
+      | 'finance_decision',
   eventRequestId: string,
   // The reviewer's note is read from event_requests.review_notes server-side,
-  // so it is deliberately not a parameter here.
-  extra?: { decision?: 'approved' | 'changes_requested' },
+  // so it is deliberately not a parameter here. `kind_label` and `outcome`
+  // carry no authority — they only say WHICH of the caller's own rows was
+  // decided, and the recipient is still resolved server-side from the event.
+  extra?: {
+    decision?: 'approved' | 'changes_requested';
+    outcome?: 'approved' | 'rejected';
+    kind_label?: 'budget' | 'reimbursement';
+  },
 ): void {
   void supabase.functions
     .invoke('send-hub-notification', { body: { kind, event_request_id: eventRequestId, ...extra } })

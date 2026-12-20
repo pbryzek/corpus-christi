@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, X, ExternalLink, Clock, MapPin, Calendar, CalendarPlus, FileText } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { downloadEventIcs } from '../lib/generateIcs';
+import { occursOn } from '../lib/recurrence';
 
 interface Event {
   id: string;
@@ -65,11 +66,14 @@ function isSameDayPt(iso: string, calDate: Date) {
 
 function isRecurringOnDate(event: Event, date: Date): boolean {
   if (!event.recurrence) return false;
-  const dow = date.getDay();
-  if (event.recurrence === 'weekly-sat') return dow === 6;
-  if (event.recurrence === 'weekly-sun') return dow === 0;
-  if (event.recurrence === 'weekday') return dow >= 1 && dow <= 5;
-  return false;
+  // The anchor must be read in Pacific: an evening event stored as UTC falls
+  // on the next day in the browser's parts, which would shift every "every
+  // other week" and "nth of the month" rule by a day.
+  return occursOn(
+    event.recurrence,
+    { year: date.getFullYear(), month: date.getMonth(), day: date.getDate(), dow: date.getDay() },
+    ptParts(event.event_date),
+  );
 }
 
 function getEventColor(type: string) {

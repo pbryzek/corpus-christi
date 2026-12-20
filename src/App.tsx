@@ -35,6 +35,8 @@ import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
 import PreviewPage from './pages/PreviewPage';
 import { MpLoginPage, MyGivingPage, MyPledgesPage } from './pages/GivingAccountPages';
 import HubHomePage from './pages/hub/HubHomePage';
+import HubDashboardPage from './pages/hub/HubDashboardPage';
+import HubToolkitPage from './pages/hub/HubToolkitPage';
 import EventRequestDetailPage from './pages/hub/EventRequestDetailPage';
 import HubApprovalsPage from './pages/hub/HubApprovalsPage';
 import HubFinancePage from './pages/hub/HubFinancePage';
@@ -99,6 +101,8 @@ function App() {
         {/* Ministry Leaders Hub — standalone, like /admin. HubShell handles the
             session check and the role gate, so RequireAuth would be redundant. */}
         <Route path="/hub" element={<HubHomePage />} />
+        <Route path="/hub/dashboard" element={<HubDashboardPage />} />
+        <Route path="/hub/toolkit" element={<HubToolkitPage />} />
         <Route path="/hub/events/:id" element={<EventRequestDetailPage />} />
         <Route path="/hub/approvals" element={<HubApprovalsPage />} />
         <Route path="/hub/finance" element={<HubFinancePage />} />

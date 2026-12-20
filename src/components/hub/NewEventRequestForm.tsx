@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RECURRENCE_OPTIONS } from '../../lib/recurrence';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { Ministry, useHubRole } from '../../lib/useHubRole';
@@ -22,6 +23,7 @@ export default function NewEventRequestForm({ ministries, onCancel, onCreated }:
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [timeTbd, setTimeTbd] = useState(false);
+  const [recurrence, setRecurrence] = useState('');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
   const [needsComms, setNeedsComms] = useState(false);
@@ -75,6 +77,9 @@ export default function NewEventRequestForm({ ministries, onCancel, onCreated }:
         starts_at: startsAt,
         ends_at: endsAt,
         time_tbd: timeTbd,
+        // '' is the <select>'s "one-time"; NULL is what every other query
+        // means by "does not repeat".
+        recurrence: recurrence || null,
         location: location.trim() || null,
         needs_communications: needsComms,
         needs_budget: needsBudget,
@@ -149,6 +154,10 @@ export default function NewEventRequestForm({ ministries, onCancel, onCreated }:
       </div>
 
       <Check checked={timeTbd} onChange={setTimeTbd} label="Time to be decided" />
+
+      <Field label="Repeats">
+        <RecurrenceSelect value={recurrence} onChange={setRecurrence} />
+      </Field>
 
       <Field label="Location">
         <input
@@ -225,4 +234,31 @@ function Check({ checked, onChange, label }: { checked: boolean; onChange: (v: b
   );
 }
 
-export { Field, Check, inputClass };
+/**
+ * The repeat picker, shared by the new-event form and the edit-details form.
+ * The date above it stays the FIRST occurrence — a repeat does not create one
+ * row per date, it is a rule the public calendar draws from, so the anchor
+ * date still matters (it decides which week an "every other" rule lands on).
+ */
+function RecurrenceSelect({ value, onChange }: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const groups = RECURRENCE_OPTIONS.reduce((acc, o) => {
+    (acc[o.group] ??= []).push(o);
+    return acc;
+  }, {} as Record<string, typeof RECURRENCE_OPTIONS>);
+
+  return (
+    <select value={value} onChange={e => onChange(e.target.value)} className={inputClass}>
+      <option value="">Does not repeat (one-time event)</option>
+      {Object.entries(groups).map(([group, options]) => (
+        <optgroup key={group} label={group}>
+          {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+export { Field, Check, inputClass, RecurrenceSelect };

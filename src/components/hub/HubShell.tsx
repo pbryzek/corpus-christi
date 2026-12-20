@@ -92,11 +92,16 @@ export default function HubShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const tabs: { to: string; label: string }[] = [{ to: '/hub', label: 'My events' }];
+  const tabs: { to: string; label: string }[] = [
+    { to: '/hub', label: 'My events' },
+    // Everyone with a hub role gets a dashboard; RLS decides what is in it.
+    { to: '/hub/dashboard', label: 'Dashboard' },
+  ];
   if (isAdmin) tabs.push({ to: '/hub/approvals', label: 'Approvals' });
   if (isFinance || isAdmin) tabs.push({ to: '/hub/finance', label: 'Finance' });
   if (isComms || isAdmin) tabs.push({ to: '/hub/communications', label: 'Communications' });
   if (isAdmin) tabs.push({ to: '/hub/calendar', label: 'Calendar' });
+  tabs.push({ to: '/hub/toolkit', label: 'Toolkit' });
   if (isAdmin) tabs.push({ to: '/admin/calendar', label: 'Manage calendar' });
 
   return (
