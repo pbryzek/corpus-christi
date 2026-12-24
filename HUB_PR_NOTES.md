@@ -392,6 +392,23 @@ on conflict do nothing;
 
 ## 5. Data the parish must supply
 
+Collect these four things from the parish **before** running the SQL below.
+Nothing here is permanent — all of it is rows in a table and can be added or
+changed later without a code change — but the hub does not work until each has
+at least one entry.
+
+1. **Ministries** — the groups that will use the hub. Names only.
+2. **Rooms** — the bookable spaces, with capacity (optional). One row per
+   physical space.
+3. **Staff roles** — name and login email for an administrator (approves and
+   publishes), a finance person (budgets, reimbursements) and a communications
+   person (promotion, wrap-ups). One person may hold several roles.
+4. **Ministry leaders** — name, login email, **and which ministry each leads**.
+   The last part is the one that gets forgotten; see below.
+
+The email address must be the one that person signs in with — it keys the
+account and is where their notifications are sent.
+
 `ministries` and `rooms` ship **empty** on purpose. Until there is at least one
 ministry and one `ministry_members` row, no leader can create an event.
 
