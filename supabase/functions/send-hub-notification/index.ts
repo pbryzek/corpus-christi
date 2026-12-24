@@ -355,6 +355,22 @@ Deno.serve(async (req: Request) => {
         // anything to react to. Decided here, not only in the client.
         if (reqRow.status === "draft") break;
 
+        // "Finance notified (if budget changes)" from the workflow doc. The
+        // edit RPC cannot change an amount — it only touches title, dates,
+        // location, description and the two links — so the finance-relevant
+        // case is the other direction: money is already attached to this
+        // event and the thing it was approved for has moved. A budget still
+        // in 'draft' has never been sent to finance, so they are not told
+        // about changes to an event they have not seen.
+        const { data: liveBudget } = await admin
+          .from("budget_requests")
+          .select("amount_requested, status")
+          .eq("event_request_id", event_request_id)
+          .neq("status", "draft")
+          .order("submitted_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
         const staffTo = [...new Set([
           ...(await emailsForRole(admin, "admin")),
           ...(await emailsForRole(admin, "communications")),
@@ -365,10 +381,25 @@ Deno.serve(async (req: Request) => {
           <p style="color: #444; font-size: 15px;">${details} The parish calendar${reqRow.status === "published" ? " has been updated to match" : " will use these details once approved"}.</p>
           <p style="color: #444; font-size: 15px;">See the current details in the <a href="${SITE}/hub/events/${event_request_id}">Ministry Hub</a>.</p>
         `)));
+
+        // Finance gets its own message, not a seat on the one above: the
+        // amount must not reach communications. Same reason the wrap-up mail
+        // carries no figures.
+        if (liveBudget) {
+          const financeTo = await emailsForRole(admin, "finance");
+          sends.push(send(financeTo, `Event updated (has a budget): ${reqRow.title}`, wrap(`
+            <h2 style="color: #2C3E6B;">An event with a budget request was updated</h2>
+            <p style="color: #444; font-size: 15px;">${details} The details this budget covers have changed.</p>
+            <p style="color: #444; font-size: 15px;">Budget request: <strong>$${
+              Number(liveBudget.amount_requested).toFixed(2)
+            }</strong> — ${esc(String(liveBudget.status).replace(/_/g, " "))}.</p>
+            <p style="color: #444; font-size: 15px;">Review it in the <a href="${SITE}/hub/finance">Ministry Hub</a>.</p>
+          `), { cc: true }));
+        }
         confirmToSubmitter(
           `Updated: ${reqRow.title}`,
           "Your event was updated",
-          `${details} The parish office and communications team have been told.`,
+          `${details} The parish office${liveBudget ? ", finance" : ""} and communications team have been told.`,
         );
         break;
       }
